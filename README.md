@@ -128,7 +128,8 @@ npx feishu-mcp@latest --feishu-app-id=<你的飞书应用ID> --feishu-app-secret
 
 4. **运行服务器**
 
-   方式一：本地运行
+   **方式一：本地开发运行**（推荐用于开发调试）
+
    - **安装依赖**
      ```bash
      pnpm install
@@ -137,16 +138,84 @@ npx feishu-mcp@latest --feishu-app-id=<你的飞书应用ID> --feishu-app-secret
      ```bash
      pnpm run dev
      ```
+   - **特点**: 热重载、详细日志、快速启动
+   - **适用场景**: 开发调试、功能测试
 
-   方式二：使用 Docker Compose
-   - **启动服务**
+   **方式二：Docker Compose部署**（推荐用于生产环境）
+
+   - **启动服务（后台运行）**
      ```bash
-     docker-compose up -d
+     docker compose up -d
      ```
-   - **查看日志**
+   - **查看实时日志**
      ```bash
-     docker-compose logs -f
+     docker compose logs -f
      ```
+   - **查看容器状态**
+     ```bash
+     docker compose ps
+     ```
+   - **停止服务**
+     ```bash
+     docker compose down
+     ```
+   - **重启服务**
+     ```bash
+     docker compose restart
+     ```
+   - **特点**: 容器隔离、自动重启、资源限制
+   - **适用场景**: 生产部署、长期运行
+
+### 🔄 常用运维命令
+
+```bash
+# ===== 服务管理 =====
+# 启动服务（前台，查看日志）
+docker compose up
+
+# 启动服务（后台运行）
+docker compose up -d
+
+# 停止服务
+docker compose down
+
+# 重启服务
+docker compose restart
+
+# 查看服务状态
+docker compose ps
+
+# ===== 日志管理 =====
+# 实时查看日志
+docker compose logs -f
+
+# 查看最近100行日志
+docker compose logs --tail=100
+
+# 查看最近10分钟日志
+docker compose logs --since=10m
+
+# 搜索错误日志
+docker compose logs | grep ERROR
+
+# ===== 服务更新 =====
+# 更新代码并重新部署
+git pull origin main
+docker compose down
+docker compose build --no-cache
+docker compose up -d
+
+# ===== 健康检查 =====
+# 测试MCP端点
+curl -s http://localhost:3333/mcp -X POST \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}' \
+  | grep -q "Feishu MCP Server" && echo "✅ 服务正常" || echo "❌ 服务异常"
+
+# 查看资源占用
+docker stats feishu-mcp-feishu-mcp-1
+```
 
 ## ⚙️ 项目配置
 
@@ -192,8 +261,45 @@ npx feishu-mcp@latest --feishu-app-id=<你的飞书应用ID> --feishu-app-secret
    > **如何获取文件夹 token？**
    > 打开飞书文件夹页面，复制链接（如 `https://.../drive/folder/xxxxxxxxxxxxxxxxxxxxxx`），token 就是链接最后的那一串字符（如 `xxxxxxxxxxxxxxxxxxxxxx`，请勿泄露真实 token）。
 
-2. ### **图片上传路径说明**：
-   本地运行 MCP 时，图片路径既支持本地绝对路径，也支持 http/https 网络图片；如在服务器环境，仅支持网络图片链接（由于cursor调用mcp时参数长度限制，暂不支持直接上传图片文件本体，请使用图片路径或链接方式上传）。
+2. ### **图片插入完整流程**：
+
+   图片插入需要遵循**三步流程**：
+
+   **步骤1**：使用 `batch_create_feishu_blocks` 创建图片块占位
+   ```json
+   {
+     "blocks": [
+       {"blockType": "image", "options": {"image": {"align": 2}}}
+     ]
+   }
+   ```
+
+   **步骤2**：从响应中获取 `imageBlocksInfo.blockIds`（图片块ID）
+
+   **步骤3**：使用 `upload_and_bind_image_to_block` 上传图片
+   ```json
+   {
+     "images": [
+       {
+         "blockId": "从步骤2获取",
+         "imagePathOrUrl": "https://example.com/image.png",
+         "fileName": "image.png"
+       }
+     ]
+   }
+   ```
+
+   **图片来源支持**：
+   - ✅ **网络URL**（推荐）：`https://cdn.example.com/image.png` - 所有环境支持
+   - ⚠️ **本地路径**：`/Users/xxx/Desktop/image.png` - 仅本地开发环境
+   - ❌ **Base64**：不支持直接上传（MCP参数长度限制）
+
+   **最佳实践**：
+   - 优先使用CDN或对象存储URL（兼容性最好）
+   - 支持批量插入多张图片
+   - 可设置对齐方式（左对齐/居中/右对齐）
+
+   详见：[图片插入完整指南](feishu_mcp_完整使用指南.md#14-图片插入完整指南)
 
 3. ### **公式使用说明**：
    在文本块中可以混合使用普通文本和公式元素。公式使用LaTeX语法，如：`1+2=3`、`\frac{a}{b}`、`\sqrt{x}`等。支持在同一文本块中包含多个公式和普通文本。
