@@ -9,6 +9,7 @@
 ## 📋 目录
 
 ### 入门指南
+- [0. 飞书应用配置](#0-飞书应用配置) ⭐ - 注册应用与权限设置
 - [1. Claude Code 集成](#1-claude-code-集成) - MCP配置与连接
 - [2. 服务器启动](#2-服务器启动) - Docker/NPM两种启动方式
 - [3. 快速开始](#3-快速开始) ⭐ - 5分钟上手指南
@@ -37,6 +38,244 @@
 - [16. 版本信息](#16-版本信息) - 更新日志
 
 > 💡 **提示**：标有 ⭐ 的章节是新手必读的核心章节。
+
+---
+
+## 0. 飞书应用配置
+
+> ⭐ **本章重要性**：在使用飞书MCP之前，必须先完成飞书应用的注册和权限配置，否则无法正常调用飞书API。
+
+本章节介绍如何在飞书开放平台注册应用并配置必要的权限。完整的配置指南可参考：[FEISHU_CONFIG.md](https://github.com/cso1z/Feishu-MCP/blob/main/FEISHU_CONFIG.md)
+
+### 0.1 注册飞书应用
+
+1. 访问飞书开放平台：https://open.feishu.cn/app?lang=zh-CN
+2. 点击"创建企业自建应用"
+3. 填写应用名称（如：飞书MCP）
+4. 选择应用类型（通常选择"企业自建应用"）
+5. 完成创建后，记录应用的 **App ID** 和 **App Secret**（后续配置需要）
+
+![注册飞书应用](image/register_application.png)
+
+### 0.2 配置应用权限
+
+创建应用后，需要授予应用访问飞书文档的权限。
+
+#### 步骤1：进入应用详情页
+
+点击创建的应用进入详情页。
+
+![进入应用详情](image/entry_application_detail.png)
+
+#### 步骤2：导入权限配置
+
+点击"权限管理" -> "导入权限"，粘贴以下权限配置：
+
+```json
+{
+  "scopes": {
+    "tenant": [
+      "docx:document.block:convert",
+      "base:app:read",
+      "bitable:app",
+      "bitable:app:readonly",
+      "board:whiteboard:node:create",
+      "board:whiteboard:node:read",
+      "contact:user.employee_id:readonly",
+      "docs:document.content:read",
+      "docx:document",
+      "docx:document:create",
+      "docx:document:readonly",
+      "drive:drive",
+      "drive:drive:readonly",
+      "drive:file",
+      "drive:file:upload",
+      "sheets:spreadsheet",
+      "sheets:spreadsheet:readonly",
+      "space:document:retrieve",
+      "space:folder:create",
+      "wiki:space:read",
+      "wiki:space:retrieve",
+      "wiki:wiki",
+      "wiki:wiki:readonly"
+    ],
+    "user": [
+      "docx:document.block:convert",
+      "base:app:read",
+      "bitable:app",
+      "bitable:app:readonly",
+      "board:whiteboard:node:create",
+      "board:whiteboard:node:read",
+      "contact:user.employee_id:readonly",
+      "docs:document.content:read",
+      "docx:document",
+      "docx:document:create",
+      "docx:document:readonly",
+      "drive:drive",
+      "drive:drive:readonly",
+      "drive:file",
+      "drive:file:upload",
+      "sheets:spreadsheet",
+      "sheets:spreadsheet:readonly",
+      "space:document:retrieve",
+      "space:folder:create",
+      "wiki:space:read",
+      "wiki:space:retrieve",
+      "wiki:wiki",
+      "wiki:wiki:readonly",
+      "search:docs:read",
+      "offline_access"
+    ]
+  }
+}
+```
+
+![导入权限](image/Import_permissions.png)
+
+#### 步骤3：发布并审批
+
+1. 点击"发布审批应用"
+2. **重要**：可用范围选择"全部"
+3. 等待管理员审批通过
+
+![发布审批应用](image/release.png)
+![发布审批应用完成](image/complete_permissions.png)
+
+### 0.3 配置文档访问权限（tenant认证时必须）
+
+如果使用 `tenant` 认证模式（应用级权限），还需要为应用配置文档访问权限。
+
+#### 方式一：直接添加应用为文档协作者
+
+适用于单个文档的授权：
+
+1. 打开目标文档
+2. 点击右上角"..." -> "更多" -> "添加文档应用"
+3. 搜索并添加你的应用
+
+> **注意事项**：
+> - 确保应用的[可用范围](https://open.feishu.cn/document/develop-process/test-and-release-app/availability)包含文档所有者
+> - 确保应用已开通至少一个云文档[API权限](https://open.feishu.cn/document/server-docs/application-scope/scope-list)
+
+![直接添加应用为云文档的协作者](image/add_file_permission_1.png)
+
+#### 方式二：通过群组添加权限（推荐）
+
+适用于批量授权文件夹和知识库：
+
+**步骤1**：添加机器人能力
+- 在应用管理页面，点击"添加应用能力"
+- 找到"机器人"卡片，点击添加
+
+![添加机器人](image/add_robot.png)
+
+**步骤2**：发布应用版本
+- 发布当前应用版本
+- 确保可用范围包含云文档资源的所有者
+- 等待管理员审核通过
+
+![发布当前应用版本](image/change_permission_range.png)
+
+**步骤3**：创建群组并添加应用
+1. 在飞书客户端创建新群组
+2. 将应用添加为群机器人（注意：添加"应用"而非"自定义机器人"）
+
+![创建群组并添加应用](image/create_group_and_add_application.gif)
+
+**步骤4**：授权群组访问文档
+1. 打开目标文件夹/知识库
+2. 点击"分享"
+3. 邀请刚创建的群组作为协作者
+4. 设置适当的权限（可查看/可编辑）
+
+![赋予应用文件夹权限](image/share_folder_to_group.png)
+![赋予编辑权限](image/add_edit_permission.png)
+
+**步骤5**：知识库权限配置
+
+对于知识库，需要单独配置：
+
+1. 进入知识库设置
+2. 在"协作"选项卡中添加应用/群组
+3. 设置适当的访问权限
+
+![知识库配置入口](image/wiki_config_enter.png)
+![配置知识库权限](image/wiki_config_detail.png)
+
+### 0.4 配置回调地址
+
+在应用的安全设置中添加回调地址：
+
+```
+http://localhost:3333/callback
+```
+
+> **注意**：如果部署在服务器上，需要将 `localhost` 和 `3333` 替换为实际的主机和端口。
+
+![安全设置](image/redirect_uri.png)
+
+### 0.5 获取凭证信息
+
+配置完成后，获取以下信息用于后续配置：
+
+1. **App ID**：在应用概览页面获取
+2. **App Secret**：在应用概览页面获取
+
+![应用详情](image/appid.png)
+
+### 0.6 配置环境变量
+
+将获取的凭证信息配置到环境变量或 `.env` 文件中：
+
+```bash
+FEISHU_APP_ID=cli_xxxxx
+FEISHU_APP_SECRET=xxxxx
+FEISHU_AUTH_TYPE=tenant  # 或 user（需要OAuth）
+```
+
+### 0.7 权限配置检查清单
+
+配置完成后，确认以下项目：
+
+- [ ] 应用已创建并记录 App ID 和 App Secret
+- [ ] 已导入完整的权限配置（tenant + user）
+- [ ] 应用已发布并审批通过
+- [ ] 可用范围设置为"全部"
+- [ ] 已配置回调地址（如需要OAuth认证）
+- [ ] 已添加文档访问权限（tenant认证时）
+  - [ ] 方式一：单个文档授权
+  - [ ] 方式二：群组批量授权（推荐）
+- [ ] 知识库权限已配置（如需要访问知识库）
+
+### 0.8 常见配置问题
+
+#### Q1: 找不到应用？
+
+**排查步骤**：
+1. 检查应用是否已发布
+2. 确认可用范围包含文档所有者
+3. 检查应用是否已开通云文档API权限
+
+#### Q2: 权限不足错误？
+
+**解决方案**：
+1. 确认权限配置已导入并保存
+2. 检查应用是否已发布并审批通过
+3. 对于tenant认证，确认文档/文件夹已添加应用为协作者
+
+#### Q3: 需要重新配置权限？
+
+修改权限后需要重新发布应用：
+1. 修改权限配置
+2. 发布应用版本
+3. 等待管理员审批
+
+### 0.9 参考链接
+
+- [飞书开放平台](https://open.feishu.cn/)
+- [云文档常见问题](https://open.feishu.cn/document/server-docs/docs/faq)
+- [知识库常见问题](https://open.feishu.cn/document/server-docs/docs/wiki-v2/wiki-qa)
+- [完整配置指南](https://github.com/cso1z/Feishu-MCP/blob/main/FEISHU_CONFIG.md)
 
 ---
 

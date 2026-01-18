@@ -6,7 +6,7 @@ node_modules
 dist
 
 # Environment variables
-.env
+# .env
 .env.local
 .env.*.local
 
