@@ -182,7 +182,7 @@ feishu-mcp-1  | [INFO ] Message endpoint available at http://localhost:3333/mess
 feishu-mcp-1  | [INFO ] StreamableHTTP endpoint available at http://localhost:3333/mcp
 ```
 
-#### 步骤6: 配置AI客户端
+#### 步骤6: 配置AI客户端（Tenant 模式）
 
 在 `~/.claude/claude_desktop_config.json` 或 `~/.claude.json` 中添加：
 
@@ -196,6 +196,11 @@ feishu-mcp-1  | [INFO ] StreamableHTTP endpoint available at http://localhost:33
   }
 }
 ```
+
+**说明**：
+- Tenant 模式使用 HTTP 连接类型
+- URL 指向 `/mcp` 端点
+- 不需要指定 userKey（应用级认证）
 
 #### 步骤7: 验证服务
 
@@ -376,7 +381,83 @@ vim .env  # 修改 FEISHU_AUTH_TYPE=user
 - 系统会自动刷新，无需重复授权
 - 只有refresh_token过期后才需要重新授权
 
-#### 6. 验证User模式
+#### 6. 更新AI客户端配置（⚠️ 必需步骤！）
+
+**重要提示**：切换到 User 模式后，**必须更新 AI 客户端的 MCP 配置**！
+
+**配置差异对比**：
+
+| 配置项 | Tenant 模式 | User 模式 |
+|--------|------------|----------|
+| `type` | `"http"` | `"sse"` |
+| `url` | `http://localhost:3333/mcp` | `http://localhost:3333/sse?userKey=xxx` |
+| `userKey` | 不需要 | **必须指定** |
+
+**更新步骤**：
+
+1. 编辑 `~/.claude.json` 或 `~/.claude/claude_desktop_config.json`
+
+2. 将 Tenant 模式配置：
+   ```json
+   {
+     "mcpServers": {
+       "feishu-docker": {
+         "type": "http",
+         "url": "http://localhost:3333/mcp"
+       }
+     }
+   }
+   ```
+
+3. 替换为 User 模式配置：
+   ```json
+   {
+     "mcpServers": {
+       "feishu-docker": {
+         "type": "sse",
+         "url": "http://localhost:3333/sse?userKey=hliang1025@163.com"
+       }
+     }
+   }
+   ```
+
+**⚠️ 关键点**：
+- `type` 从 `"http"` 改为 `"sse"`（Server-Sent Events 连接）
+- `url` 从 `/mcp` 改为 `/sse?userKey=xxx`
+- `userKey` 必须与授权时使用的用户标识一致
+
+4. **重启 AI 客户端**（重要！）
+   - **Cursor**: 关闭并重新打开
+   - **Claude Code**: 重启应用
+   - **Windsurf/Cline**: 重启应用
+
+**为什么必须更新配置**：
+- Tenant 模式使用 HTTP 请求/响应模式
+- User 模式使用 SSE 长连接模式，支持多租户隔离
+- `userKey` 参数用于关联用户会话和 Token 缓存
+
+**❌ 常见错误**：
+```json
+// 错误1：仍然是 http 类型，但 URL 改成了 /sse
+{
+  "type": "http",  // ❌ 错误：User 模式必须使用 sse
+  "url": "http://localhost:3333/sse?userKey=xxx"
+}
+
+// 错误2：sse 类型，但 URL 忘记加 userKey
+{
+  "type": "sse",  // ✅ 正确
+  "url": "http://localhost:3333/sse"  // ❌ 错误：缺少 userKey
+}
+
+// 错误3：userKey 与授权时不一致
+{
+  "type": "sse",
+  "url": "http://localhost:3333/sse?userKey=different@email.com"  // ❌ 错误：与授权时的 userKey 不匹配
+}
+```
+
+#### 7. 验证User模式
 
 测试Wiki搜索功能（仅User模式支持）：
 
@@ -742,7 +823,54 @@ const authUrl = `https://open.feishu.cn/open-apis/authen/v1/authorize?app_id=${a
 console.log(authUrl);
 ```
 
-#### 第五步：验证授权成功
+#### 第五步：更新 AI 客户端配置（⚠️ 必需步骤！）
+
+**重要提示**：完成 OAuth 授权后，**必须更新 AI 客户端的 MCP 配置**才能正常使用 User 模式！
+
+**配置变更**：
+
+在 `~/.claude.json` 或 `~/.claude/claude_desktop_config.json` 中：
+
+1. **从 Tenant 模式配置**：
+   ```json
+   {
+     "mcpServers": {
+       "feishu-docker": {
+         "type": "http",
+         "url": "http://localhost:3333/mcp"
+       }
+     }
+   }
+   ```
+
+2. **更改为 User 模式配置**：
+   ```json
+   {
+     "mcpServers": {
+       "feishu-docker": {
+         "type": "sse",
+         "url": "http://localhost:3333/sse?userKey=hliang1025@163.com"
+       }
+     }
+   }
+   ```
+
+**⚠️ 关键变更**：
+- `type`: `"http"` → `"sse"` （Server-Sent Events 长连接）
+- `url`: `/mcp` → `/sse?userKey=xxx`
+- `userKey`: 必须与授权时使用的用户标识一致
+
+**为什么必须更新**：
+- Tenant 模式使用 HTTP 请求/响应模式
+- User 模式使用 SSE 长连接模式，支持多租户用户隔离
+- `userKey` 参数用于关联用户会话和 Token 缓存
+
+3. **重启 AI 客户端**（重要！）
+   - **Claude Code**: 完全退出并重新打开
+   - **Cursor**: 关闭窗口并重新打开
+   - **其他客户端**: 重启应用
+
+#### 第六步：验证授权成功
 
 **检查浏览器地址栏**：
 
@@ -829,28 +957,123 @@ curl -s "http://localhost:3333/callback?code=test&state=test" | head -10
 **可能原因**：
 1. Token 文件权限问题
 2. clientKey 不匹配
-3. SSE 连接的 userKey 与授权时的 userKey 不一致
+3. **AI 客户端配置未更新**（最常见）
 
-**解决方案**：
+**排查步骤**：
 
 ```bash
 # 1. 检查 Token 缓存文件权限
 docker compose exec feishu-mcp ls -la /app/user_token_cache.json
 
-# 2. 检查 SSE 连接配置
-# ~/.claude.json 中应配置：
-{
-  "feishu-docker": {
-    "type": "sse",
-    "url": "http://localhost:3333/sse?userKey=hliang1025@163.com"  # userKey 必须与授权时一致
-  }
-}
+# 2. 验证 Token 内容
+docker compose exec feishu-mcp cat /app/user_token_cache.json | jq 'keys'
 
-# 3. 查看 Token 刷新日志
-docker compose logs | grep -E "刷新|token"
+# 3. 检查 AI 客户端配置（重要！）
+cat ~/.claude.json | grep -A 5 "feishu-docker"
 ```
 
-#### 问题 4：修改 .env 后配置不生效
+**常见问题：客户端配置未更新**
+
+**❌ 错误配置**（Tenant 模式）：
+```json
+{
+  "mcpServers": {
+    "feishu-docker": {
+      "type": "http",  // ❌ User 模式不支持
+      "url": "http://localhost:3333/mcp"
+    }
+  }
+}
+```
+
+**✅ 正确配置**（User 模式）：
+```json
+{
+  "mcpServers": {
+    "feishu-docker": {
+      "type": "sse",  // ✅ 必须使用 SSE
+      "url": "http://localhost:3333/sse?userKey=hliang1025@163.com"  // ✅ 必须指定 userKey
+    }
+  }
+}
+```
+
+**配置不匹配导致的问题**：
+- Token 已保存，但客户端仍使用 HTTP 模式连接
+- Server 无法关联 userKey 和 Token 缓存
+- 导致找不到用户 Token，提示需要授权
+
+**解决方案**：
+1. 更新 `~/.claude.json` 配置为 User 模式
+2. **重启 AI 客户端**（非常重要！）
+3. 重新尝试调用工具
+
+#### 问题 4：切换模式后 AI 客户端连接失败
+
+**现象**：
+- 已完成 User 模式授权
+- Token 已成功保存
+- 但 AI 客户端显示连接失败或工具不可用
+
+**原因**：AI 客户端配置未更新
+
+**诊断方法**：
+
+```bash
+# 检查 AI 客户端配置
+cat ~/.claude.json | grep -A 5 "feishu-docker"
+
+# 应该看到：
+# "type": "sse"  ← 不是 "http"
+# "url": "http://localhost:3333/sse?userKey=xxx"  ← 不是 "/mcp"
+```
+
+**修复步骤**：
+
+1. **更新配置文件**：
+   ```bash
+   # 编辑配置
+   vim ~/.claude.json
+
+   # 或使用 Claude Code 的配置编辑功能
+   # → MCP Servers → feishu-docker → Edit
+   ```
+
+2. **确认配置内容**：
+   ```json
+   {
+     "mcpServers": {
+       "feishu-docker": {
+         "type": "sse",
+         "url": "http://localhost:3333/sse?userKey=hliang1025@163.com"
+       }
+     }
+   }
+   ```
+
+3. **重启 AI 客户端**：
+   - **Claude Code**: 完全退出并重新打开
+   - **Cursor**: 关闭所有窗口并重新打开
+   - **其他**: 重启应用
+
+4. **验证连接**：
+   - 检查 MCP 连接状态
+   - 尝试调用工具：`获取飞书根目录信息`
+
+**如果问题仍然存在**：
+
+```bash
+# 检查 SSE 端点是否可访问
+curl -s "http://localhost:3333/sse?userKey=hliang1025@163.com" | head -5
+
+# 检查 Docker 容器日志
+docker compose logs --tail=50 | grep -E "SSE|userKey"
+
+# 验证 Token 缓存
+docker compose exec feishu-mcp cat /app/user_token_cache.json | jq 'keys[]'
+```
+
+#### 问题 5：修改 .env 后配置不生效
 
 **原因**：
 - Config 类在应用启动时只初始化一次
