@@ -182,9 +182,15 @@ feishu-mcp-1  | [INFO ] Message endpoint available at http://localhost:3333/mess
 feishu-mcp-1  | [INFO ] StreamableHTTP endpoint available at http://localhost:3333/mcp
 ```
 
-#### 步骤6: 配置AI客户端（Tenant 模式）
+#### 步骤6: 配置AI客户端（必需步骤）
 
-在 `~/.claude/claude_desktop_config.json` 或 `~/.claude.json` 中添加：
+无论使用 Tenant 模式还是 User 模式，都需要在 AI 客户端中配置 MCP 连接。
+
+**配置文件位置**：
+- `~/.claude.json` （推荐）
+- `~/.claude/claude_desktop_config.json`
+
+**方式一：Tenant 模式配置**（团队共享）
 
 ```json
 {
@@ -197,10 +203,42 @@ feishu-mcp-1  | [INFO ] StreamableHTTP endpoint available at http://localhost:33
 }
 ```
 
-**说明**：
-- Tenant 模式使用 HTTP 连接类型
-- URL 指向 `/mcp` 端点
-- 不需要指定 userKey（应用级认证）
+**适用场景**：
+- ✅ 团队共享使用
+- ✅ 不需要用户个人授权
+- ⚠️ 限制：不支持 Wiki 搜索
+
+**方式二：User 模式配置**（个人使用）
+
+```json
+{
+  "mcpServers": {
+    "feishu-docker": {
+      "type": "sse",
+      "url": "http://localhost:3333/sse?userKey=hliang1025@163.com"
+    }
+  }
+}
+```
+
+**适用场景**：
+- ✅ 个人使用
+- ✅ 支持 Wiki 搜索
+- ⚠️ 需要完成 OAuth 授权流程
+
+**⚠️ 重要提示**：
+- 如果选择 User 模式，需要先完成以下步骤再配置：
+  1. 修改 `.env` 文件：`FEISHU_AUTH_TYPE=user`
+  2. 重启 Docker 容器
+  3. 完成 OAuth 授权（详见"User 模式切换指南"）
+  4. **然后**配置上述 AI 客户端
+
+**配置验证**：
+
+配置完成后，重启 AI 客户端并验证连接：
+- **Claude Code**: 运行 `/mcp` 查看连接状态
+- **Cursor/Cline**: 检查 MCP 连接指示器
+- 调用工具测试：`获取飞书根目录信息`
 
 #### 步骤7: 验证服务
 
@@ -224,11 +262,35 @@ curl -s http://localhost:3333/mcp -X POST \
 
 ## User模式切换指南
 
+> **📋 前置条件**：本指南假设你已经完成了 [Tenant 模式部署](#tenant模式部署) 的步骤 1-5（Docker 服务已启动并正常运行）。
+>
+> **💡 部署提示**：如果你是从零开始部署，建议直接选择目标模式（Tenant 或 User）并参考对应配置，避免后续切换。
+
 ### 适用场景
 - ✅ 个人授权使用（基于个人飞书账号）
 - ✅ 支持Wiki搜索功能
 - ✅ 访问个人有权限的所有文档
 - ⚠️ **限制**: 需要OAuth授权流程，适合本地部署
+
+### 切换流程概览
+
+```
+步骤 1-5: 基础部署（Docker 服务启动）
+    ↓
+步骤 6: 配置 AI 客户端（选择 Tenant 或 User 模式）
+    ↓
+[如需切换模式]
+    ↓
+步骤 1-5: 飞书应用权限调整 + OAuth 配置
+    ↓
+步骤 6: 更新 AI 客户端配置
+    ↓
+完成切换
+```
+
+**⚠️ 重要**：步骤 6 是配置 AI 客户端的必需步骤，无论选择哪种模式都需要完成。
+
+---
 
 ### 与Tenant模式的核心区别
 
@@ -702,9 +764,35 @@ docker compose down && docker compose up -d
 
 ### 场景背景
 
-- **初始状态**: Tenant 模式正常运行
+- **初始状态**: 已完成 [Tenant 模式基础部署](#tenant模式部署) 的步骤 1-5（Docker 服务已启动）
+- **当前配置**: AI 客户端使用 Tenant 模式配置（`type: "http"`）
 - **目标**: 切换到 User 模式以支持 Wiki 搜索
 - **环境**: Docker 本地部署，端口 3333
+
+**💡 部署建议**：
+- 如果是从零开始部署，建议直接在步骤 6 选择 User 模式配置
+- 避免后续重复配置和切换操作
+- 参考 [步骤 6: 配置AI客户端](#步骤6-配置ai客户端必需步骤) 中的"方式二"配置
+
+### 完整操作步骤概览
+
+```
+当前状态: Tenant 模式正常运行
+    ↓
+第一步：准备飞书应用权限
+    ↓
+第二步：配置 OAuth 回调地址
+    ↓
+第三步：修改环境变量并重启
+    ↓
+第四步：完成 OAuth 授权
+    ↓
+第五步：更新 AI 客户端配置（⚠️ 关键步骤！）
+    ↓
+第六步：验证功能正常
+```
+
+---
 
 ### 完整操作步骤
 
