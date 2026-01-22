@@ -403,9 +403,14 @@ export abstract class BaseApiService {
    * @returns 授权URL
    */
   private generateUserAuthUrl(baseUrl: string, userKey: string): string {
-    const { appId, appSecret } = Config.getInstance().feishu;
+    const config = Config.getInstance();
+    const { appId, appSecret } = config.feishu;
     const clientKey = AuthUtils.generateClientKey(userKey);
-    const redirect_uri = `${baseUrl}/callback`;
+
+    // 如果 baseUrl 为空，使用配置的端口生成默认 URL
+    const effectiveBaseUrl = baseUrl || `http://localhost:${config.server.port}`;
+    const redirect_uri = `${effectiveBaseUrl}/callback`;
+
     const scope = encodeURIComponent('base:app:read bitable:app bitable:app:readonly board:whiteboard:node:read board:whiteboard:node:create contact:user.employee_id:readonly docs:document.content:read docx:document docx:document.block:convert docx:document:create docx:document:readonly drive:drive drive:drive:readonly drive:file drive:file:upload sheets:spreadsheet sheets:spreadsheet:readonly space:document:retrieve space:folder:create wiki:space:read wiki:space:retrieve wiki:wiki wiki:wiki:readonly offline_access');
     const state = AuthUtils.encodeState(appId, appSecret, clientKey, redirect_uri);
 
